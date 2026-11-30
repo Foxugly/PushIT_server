@@ -594,9 +594,9 @@ grpcio==1.86.0 ; platform_python_implementation != 'PyPy' \
     #   google-api-core
     #   google-cloud-firestore
     #   grpcio-status
-grpcio-status==1.85.4 ; platform_python_implementation != 'PyPy' \
-    --hash=sha256:146374bfd7ec75b34927cb0ca1e6253fa6cf0f7a0de276870f27c44651c7bdfd \
-    --hash=sha256:fbb3daafed3adba6ca2429508625a92b1b8ba35231788a6399c8c16661a8e997
+grpcio-status==1.86.0 ; platform_python_implementation != 'PyPy' \
+    --hash=sha256:a7d261bb492c9a27ba6b9e2eacaade019e7420b16c4bf8bf26ad1235e786bc60 \
+    --hash=sha256:e3610b6908dd5e691dd1fc208124974d584be573db427fb59f374954289c10ef
     # via google-api-core
 gunicorn==27.0.1 \
     --hash=sha256:378b26b9a38adcf4592f28828233c1716acc55e833ea06bf48719782efaa0d10 \
