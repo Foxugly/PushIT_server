@@ -482,9 +482,9 @@ google-cloud-firestore==2.34.2 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:22cea1fe9fbc772ab6d329be97f37e1873de9fe0dbde37732c172ca114c6e1b1 \
     --hash=sha256:d3e0f9a17fab7265b6f3964c58a6862205b0ccfeed297495e260eff0121b4ded
     # via firebase-admin
-google-cloud-storage==3.17.2 \
-    --hash=sha256:5d5a1d0c9d6a4f96180a35a958bbfe81bf57ad2fab87e4ee9f78117b8d5f5f68 \
-    --hash=sha256:ef92d6520abd37c757a962f8702c72786ff833f8d5aa6ebeb528a0688189f64c
+google-cloud-storage==3.18.0 \
+    --hash=sha256:995c8becf762b7b97e689f88d847f19c2a68dac61d38d93d10837c944add01f5 \
+    --hash=sha256:db1e3978b83976d63a1185a35ec337961cd71f0588c008cc0ae6afab574a4173
     # via firebase-admin
 google-crc32c==1.9.0 \
     --hash=sha256:0568b17ed90ac596f29400d99e243fd0cc6276766183def888d1bf8d1dc13827 \
