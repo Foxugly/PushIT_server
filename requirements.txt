@@ -464,9 +464,9 @@ google-api-core==2.46.0 \
     #   google-cloud-core
     #   google-cloud-firestore
     #   google-cloud-storage
-google-auth==2.63.2 \
-    --hash=sha256:8852a13253101ef232337e143f1b1cf6d8e8c7b6c445bf72c08ed982063f1708 \
-    --hash=sha256:e9617f32e8483af38e8b01391ad0757b82d4b6208622c029285dbc3b050141c4
+google-auth==2.63.4 \
+    --hash=sha256:4433d2eeadee8c4bb5b5f5bdb3f22ee73ce6f8f27f9befd9519732c49a54cc1d \
+    --hash=sha256:9d8b9b1601b836645c6a98d64a04bfff435025753574f83d4bce9f228a8c0a62
     # via
     #   google-api-core
     #   google-cloud-core
