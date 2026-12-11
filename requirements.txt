@@ -478,9 +478,9 @@ google-cloud-core==2.9.1 \
     # via
     #   google-cloud-firestore
     #   google-cloud-storage
-google-cloud-firestore==2.34.2 ; platform_python_implementation != 'PyPy' \
-    --hash=sha256:22cea1fe9fbc772ab6d329be97f37e1873de9fe0dbde37732c172ca114c6e1b1 \
-    --hash=sha256:d3e0f9a17fab7265b6f3964c58a6862205b0ccfeed297495e260eff0121b4ded
+google-cloud-firestore==2.34.3 ; platform_python_implementation != 'PyPy' \
+    --hash=sha256:177ddf21154344e4917e41bdb93e225605b9f5fe0c62f446359c9ed5a48dea33 \
+    --hash=sha256:d4f28bd3781893da22415a32f1bd70ae5f4c6dfa9638585eed6121007813caff
     # via firebase-admin
 google-cloud-storage==3.18.0 \
     --hash=sha256:995c8becf762b7b97e689f88d847f19c2a68dac61d38d93d10837c944add01f5 \
