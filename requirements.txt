@@ -433,9 +433,9 @@ django-extensions==4.1 \
     --hash=sha256:0699a7af28f2523bf8db309a80278519362cd4b6e1fd0a8cd4bf063e1e023336 \
     --hash=sha256:7b70a4d28e9b840f44694e3f7feb54f55d495f8b3fa6c5c0e5e12bcb2aa3cdeb
     # via -r requirements.in
-django-otp==1.8.0 \
-    --hash=sha256:03ddda19c90f9e5d4abe11ae0bd58ef1671a05390d8607f92d0c1f3d45c6b723 \
-    --hash=sha256:2c607fc53b017a5879b2099dc5739f9d89cdd966c20ed474ffdaa82a409f3bba
+django-otp==1.8.1 \
+    --hash=sha256:284cd8cc79a05cbcf7fc38cef93414d824a9422c88381e15f227afa94382554c \
+    --hash=sha256:983f1417df45bca6d3003ded6ecfe9b5d87b34dd09d1393aa4ce79acb476b03b
     # via -r requirements.in
 djangorestframework==3.18.3 \
     --hash=sha256:446a9b352e7eff630421ab3f2328bd2401b109a9470afa4a31189994911ed030 \
