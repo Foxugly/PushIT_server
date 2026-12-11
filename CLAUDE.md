@@ -143,7 +143,7 @@ List entries are `alice@x.com` (exact), `@x.com` (that domain only — subdomain
 
 ### Admin 2FA
 
-`/admin/` requires a TOTP second factor for **every** staff account (django-otp 1.8.0 + qrcode 8.2,
+`/admin/` requires a TOTP second factor for **every** staff account (django-otp 1.8.1 + qrcode 8.2,
 app `admin_2fa/`, ported from the fleet reference Poker_server#81). API/JWT users — staff included,
 and the SPA's `api/v1/admin/status/` — see nothing of it.
 
