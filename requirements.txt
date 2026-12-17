@@ -521,9 +521,9 @@ google-crc32c==1.9.1 \
     # via
     #   google-cloud-storage
     #   google-resumable-media
-google-resumable-media==2.11.0 \
-    --hash=sha256:f43d15e6a7f818f762eaead0f369c551f8275a4179c9d6225d0d259f49b87b5d \
-    --hash=sha256:febd83686752799661b4de575f0b993c5c25c349a5362556fc4d7be164056a37
+google-resumable-media==2.11.1 \
+    --hash=sha256:295299bf590682f1bdeb381cec845e3c95c04b1efa7c118342c2fca2d47b2d38 \
+    --hash=sha256:e00ecb2af9297fcd49a5b5fd444130f62b3b239f93ced529d61c0046d022e0af
     # via google-cloud-storage
 googleapis-common-protos==1.76.0 \
     --hash=sha256:59e13344a9f3651aa201a03e2bee815a3bf43a4baf1f9ff8a9b62a840ce25fac \
