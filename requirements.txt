@@ -482,9 +482,9 @@ google-cloud-firestore==2.34.3 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:177ddf21154344e4917e41bdb93e225605b9f5fe0c62f446359c9ed5a48dea33 \
     --hash=sha256:d4f28bd3781893da22415a32f1bd70ae5f4c6dfa9638585eed6121007813caff
     # via firebase-admin
-google-cloud-storage==3.18.1 \
-    --hash=sha256:8183cf425375554640bfa42e5af2017f416cabf04998d79603ca892bbea31eb4 \
-    --hash=sha256:d75c8222b753427ee46e9d57277e0fea27be2934b6e6be2ebd90600c98a43401
+google-cloud-storage==3.18.2 \
+    --hash=sha256:18ca009b2b2d620a392651b66417d52e8111a6a14ecfdf5374f237d3463bca14 \
+    --hash=sha256:dd34504c126b0bbbd6111b2377dd61aa338a95d31347b523a644821a1b634467
     # via firebase-admin
 google-crc32c==1.9.1 \
     --hash=sha256:0064698c7e3610f6ddbe957095891bea4b17cc74a72fa0f080c91938eb823f90 \
@@ -753,9 +753,9 @@ msgpack==1.2.4 \
     --hash=sha256:fb811ac3d463a75013b234d2aae56b9f0bdb0105caf4dd2ee65305b6a8a6078d \
     --hash=sha256:fb9ddbf23b8c6e89752af399fcf4daed60055e239cda44c6acfaa76d19331e8c
     # via cachecontrol
-opentelemetry-api==1.46.1 \
-    --hash=sha256:070965952c8c5c5fe4784b19c1a413aaa9d4f9e0651bc3cbac4aa8a74888acd9 \
-    --hash=sha256:d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5
+opentelemetry-api==1.46.2 \
+    --hash=sha256:8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16 \
+    --hash=sha256:fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e
     # via google-api-core
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
