@@ -7,3 +7,4 @@
 #
 # Une exception expirée fait échouer la CI : la réexaminer (correctif sorti ?)
 # puis la supprimer ou repousser sa date. Fichier vide = aucune exception.
+CVE-2026-137940 2027-01-23 # pillow 13.0.0 : ImageMath, division/modulo entiers (GHSA-rr9w-vmjp-9cg9), aucun correctif publié ; ImageMath jamais utilisé ici — #168
