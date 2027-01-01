@@ -14,11 +14,15 @@
 #   - aws failure stops the script before touching $ENV_FILE (last valid kept);
 #   - refuses to write an empty result;
 #   - rejects any value containing a newline (would corrupt the EnvironmentFile);
-#   - writes atomically (.env.tmp -> mv) with mode 640, owner django:www-data;
+#   - writes atomically (.env.tmp -> mv) with mode 640, owner pushit:pushit;
 #   - exits non-zero on any failure -> pushit-* units (Requires=) won't start.
 # =============================================================================
 set -euo pipefail
 umask 077   # temp files (which briefly hold decrypted secrets) are root-only.
+
+# Always the instance role, also when the deploy runs this with HOME=/root: root's
+# certbot credentials have no SSM right (OPERATIONS.md §3.31).
+export AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_CONFIG_FILE=/dev/null
 
 SSM_PREFIX="/pushit/prod"
 AWS_REGION="eu-west-1"
@@ -26,15 +30,14 @@ RUN_DIR="/run/pushit"
 ENV_FILE="$RUN_DIR/.env"
 TMP_FILE="$RUN_DIR/.env.tmp"
 RAW_FILE="$RUN_DIR/.ssm.json"
-OWNER="django:www-data"
+OWNER="pushit:pushit"
 
 mkdir -p "$RUN_DIR"
-# Dir must be traversable by the django service user (the .env itself stays 640,
+# Dir must be traversable by the service user (the .env itself stays 640,
 # so its contents remain protected). umask 077 above would otherwise make it 700.
-# 750 root:www-data — owner root writes it; the www-data group (django is a member)
-# gets r-x to traverse; "other" gets nothing. Mirrors QuizOnline's fetch script.
+# 750 root:pushit — owner root writes it; the other sites of the box get nothing.
 chmod 750 "$RUN_DIR"
-chown root:www-data "$RUN_DIR"
+chown root:pushit "$RUN_DIR"
 
 # Fetch raw JSON to a file first. If aws errors (IAM/IMDS/network), we stop here
 # (set -e) and the previous $ENV_FILE is left untouched.
@@ -59,9 +62,17 @@ if not params:
     sys.stderr.write(f"ERROR: no parameters under {prefix}; refusing to write an empty env.\n")
     sys.exit(1)
 
-lines = []
+# Paths follow the repo (deploy/box-setup.sh, nginx vhost), not SSM: these win over it.
+PATHS = {
+    "EXCHANGE_PS_SCRIPT_PATH": "/srv/pushit/PushIT_server/scripts/exchange/manage_alias.ps1",
+    "MEDIA_ROOT_DIR": "/srv/pushit/media",
+    "STATIC_ROOT": "/srv/pushit/static",
+}
+lines = [f"{key}={value}" for key, value in PATHS.items()]
 for p in params:
     key = p["Name"][len(prefix):].lstrip("/")
+    if key in PATHS:
+        continue
     # Tolerate a trailing CR/LF (artifact of a Windows/CRLF-edited seed file)
     # but still reject any *internal* newline, which would corrupt the file.
     value = p["Value"].strip("\r\n")

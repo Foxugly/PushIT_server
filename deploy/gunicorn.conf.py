@@ -9,13 +9,13 @@ timeout = 60
 graceful_timeout = 30
 keepalive = 5
 
-accesslog = "/var/log/pushit/gunicorn-access.log"
-errorlog = "/var/log/pushit/gunicorn-error.log"
+# Requests: nginx (/var/log/nginx/pushit-api_access.log). Errors: journalctl -u pushit-gunicorn.
+accesslog = None
+errorlog = "-"
 loglevel = "info"
 
 preload_app = True
 
 # gunicorn >= 25.1 opens a control socket (gunicornc) by default, in
-# $XDG_RUNTIME_DIR or ~/.gunicorn/gunicorn.ctl: every site running as the django
-# user would fight over the same path. Not used here.
+# $XDG_RUNTIME_DIR or ~/.gunicorn/gunicorn.ctl. Not used here.
 control_socket_disable = True

@@ -164,9 +164,9 @@ and the SPA's `api/v1/admin/status/` — see nothing of it.
 - **Lost phone / locked out** (on the box, as the app's own unit would run it):
 
   ```bash
-  sudo systemd-run --wait --pipe --quiet --uid=django --gid=www-data \
-    -p EnvironmentFile=/run/pushit/.env -p WorkingDirectory=/var/www/django_websites/PushIT_server \
-    /var/www/django_websites/PushIT_server/.venv/bin/python manage.py admin_2fa_reset <email>
+  sudo systemd-run --wait --pipe --quiet --uid=pushit --gid=pushit \
+    -p EnvironmentFile=/run/pushit/.env -p WorkingDirectory=/srv/pushit/PushIT_server \
+    /srv/pushit/PushIT_server/.venv/bin/python manage.py admin_2fa_reset <email>
   ```
 
   deletes the user's devices (re-enrolment at the next admin login); `--unlock` only clears the delay.
@@ -244,8 +244,8 @@ Pytest with `pytest-django`. Config in `pytest.ini`. Tests live in each app's `t
 Deployed on a shared Ubuntu 24.04 EC2 alongside QuizOnline.
 
 - **URL:** `https://pushit-api.foxugly.com` (API), `https://pushit.foxugly.com` (frontend)
-- **Path:** `/var/www/django_websites/PushIT_server/`
-- **User:** `django:www-data`
+- **Path:** `/srv/pushit/PushIT_server/`
+- **User:** `pushit` (its own, no sudo)
 - **Services:** Gunicorn (TCP `127.0.0.1:8001`) + nginx reverse proxy + Celery worker + Celery beat + `pushit-env-fetch` (SSM → `/run/pushit/.env` at boot)
 - **Redis:** DB `/2` (broker, `CELERY_BROKER_URL`/`REDIS_URL`), DB `/7` (result backend, `CELERY_RESULT_BACKEND`), DB `/8` (Django cache, `CACHE_URL`), queue `pushit` (fleet allocation: OPERATIONS.md §3.4; verified on the box 2026-10-18)
 - **Database:** PostgreSQL 16 (local on the shared EC2) — database `pushit`, role `pushit`, connected over `127.0.0.1:5432`. Credentials in SSM via the fleet **`DB_*` 6-var convention** (`DB_ENGINE`/`DB_NAME`/`DB_USER`/`DB_PASSWORD`/`DB_HOST`/`DB_PORT`, password as SecureString; OPERATIONS.md §3.13). Migrated from SQLite on 2026-06-02 (dump/loaddata).
@@ -255,8 +255,8 @@ Deployed on a shared Ubuntu 24.04 EC2 alongside QuizOnline.
 Push to `main` triggers: tests (Python 3.14) → **OIDC → SSM deploy** (no long-lived SSH key).
 
 - The deploy job runs under `environment: production`, assumes the per-repo IAM role
-  `pushit-deploy` via GitHub OIDC, then `aws ssm send-command` runs `sudo -u django deploy.sh`
-  on the EC2 instance (AWS-RunShellScript runs the command as root; deploy.sh does the work as django).
+  `pushit-deploy` via GitHub OIDC, then `aws ssm send-command` runs `deploy.sh` as `pushit`
+  on the EC2 instance (AWS-RunShellScript runs the command as root; deploy.sh does the work as pushit).
 - `deploy.sh` rebuilds `.venv` **in place** with `/usr/bin/python3.14` when it is on another
   Python (old venv kept as `.venv.prev`, restored if the rebuild fails), then installs the lock.
   One venv only — gunicorn, celery and beat all run from `.venv/bin/`.
@@ -270,7 +270,7 @@ The source of truth for prod env vars is **AWS SSM Parameter Store**
 (`/pushit/prod/*`, region `eu-west-1`), **not** a `.env` on the server. At boot
 `pushit-env-fetch.service` runs `deploy/fetch-env-from-ssm.sh`, which reads SSM
 via the EC2 instance role (IMDS, no keys on disk) and writes `/run/pushit/.env`
-(tmpfs, `640 django:www-data`). gunicorn / celery / beat load it via
+(tmpfs, `640 pushit:pushit`). gunicorn / celery / beat load it via
 `EnvironmentFile=` + `Requires=pushit-env-fetch.service` (they refuse to start
 if the fetch fails); `deploy.sh` sources the same file for `manage.py`.
 
@@ -309,60 +309,14 @@ sudo systemctl restart pushit-gunicorn pushit-celery pushit-celery-beat
   `repo:Foxugly/PushIT_server:environment:production`, perms `ssm:SendCommand` (instance +
   `AWS-RunShellScript` doc) + `ssm:GetCommandInvocation` only. See OPERATIONS.md §3.11.
 
-### Git permissions on the server
+### User and files on the server
 
-`deploy.sh` runs as `django` and does `git fetch origin main` /
-`git reset --hard origin/main` inside `/var/www/django_websites/PushIT_server`.
-If a previous git operation was performed by another user (root or ubuntu),
-the new objects in `.git/objects` may be unwritable by `django` and the
-fetch fails with *"insufficient permission for adding an object to repository
-database .git/objects"*. Recover with:
-
-```bash
-sudo chown -R django:www-data /var/www/django_websites/PushIT_server/.git
-sudo chmod -R g+w /var/www/django_websites/PushIT_server/.git
-sudo -u django git -C /var/www/django_websites/PushIT_server config core.sharedRepository group
-```
-
-### File permissions convention
-
-The deployed tree under `/var/www/django_websites/PushIT_server` is owned by
-`django:www-data` and must follow: **dirs `750`, files `640`, no "other" perms,
-no group-write** (nginx serves static/media as the `www-data` *group*, so it
-only needs group `r`/`x` — never "other" or group-write). This is enforced at
-three layers so a stray `umask 022` from a build/`pip`/`git` run can't leave
-~hundreds of world-readable `644` files behind:
-
-1. **At creation** — `deploy.sh` and `setup-server.sh` set `umask 027` at the
-   top (before `git`/`pip`/`collectstatic`). In `setup-server.sh` the
-   `sudo -u django` steps inherit it via sudo's default umask *union*.
-2. **At deploy end** — `deploy.sh` normalizes idempotently after
-   `collectstatic`: `chown -R django:www-data` then `chmod -R g-w,o-rwx`.
-   **No `sudo`**: `deploy.sh` runs as `django`, which owns the tree (primary
-   group `www-data`), so it can chgrp/chmod its own files — do **not** add a
-   broad `chown`/`chmod` rule to the `pushit-deploy` sudoers. Owner bits are
-   left intact, so execute is preserved on `.venv/bin`, `manage.py`, etc.
-   `setup-server.sh` runs the same step via the provisioning user's (`ubuntu`)
-   own `sudo`.
-3. **At runtime** — `UMask=0027` in the `[Service]` block of
-   `pushit-{gunicorn,celery,celery-beat}.service` keeps runtime-created
-   files (`__pycache__`, `celerybeat-schedule`, caches) conformant. Units live
-   in `/etc/systemd/system`, so changes need a manual root step
-   (`cp` → `daemon-reload` → `restart`); a code deploy does **not** apply them.
-
-> The SSM command resets the checkout to `origin/main` *before* invoking
-> `deploy.sh`, so a deploy that changes `deploy.sh` runs the **new** script.
-> (A manual run of `deploy.sh` executes the old one that turn — bash reads it
-> before its own `git reset`.) To fix existing drift immediately, run as root:
-> `sudo chmod -R g-w,o-rwx /var/www/django_websites/PushIT_server`, then verify
-> `sudo find <tree> ! -type l -perm /007 | wc -l` and `-perm /020` both report `0`.
-
-> **Note vs. the git-recovery above:** that recovery sets `.git` group-write
-> (`g+w` + `core.sharedRepository group`) for a broken multi-user state; the
-> normalization strips it again. That's fine — `django` is the sole writer in
-> normal operation, so `.git` does not need group-write. `/run/pushit` (`750
-> root:www-data`) and the `pushit-deploy` sudoers are governed separately and
-> are out of scope for this normalization.
+The site has its own user `pushit`, without sudo (OPERATIONS.md §3.31). Code and venv:
+`/srv/pushit/PushIT_server` (`pushit:pushit`, 750/640). nginx only reads `/srv/pushit/static`,
+`/srv/pushit/media` and the SPA in `/srv/pushit/www` (`pushit:www-data`, setgid 2750). These
+paths come from `deploy/fetch-env-from-ssm.sh`, which overrides `MEDIA_ROOT_DIR` and
+`EXCHANGE_PS_SCRIPT_PATH` of SSM. Root installs the units and nginx files and restarts the
+services during the deploy; nothing root runs comes from the app's tree.
 
 ### Deploy files
 
@@ -370,12 +324,12 @@ three layers so a stray `umask 022` from a build/`pip`/`git` run can't leave
 - `deploy/gunicorn.conf.py` — Gunicorn config (TCP `127.0.0.1:8001`, 3 workers)
 - `deploy/systemd/pushit-gunicorn.service` — Gunicorn service (`Restart=always`, `EnvironmentFile=/run/pushit/.env`)
 - `deploy/systemd/pushit-env-fetch.service` — oneshot; `ExecStart=/usr/local/sbin/pushit-env-fetch.sh` (root-owned, §3.10), fetches env from SSM at boot
-- `deploy/fetch-env-from-ssm.sh` — versioned **source** for that script; installed `root:root 0755` to `/usr/local/sbin/pushit-env-fetch.sh` out-of-band (never executed from the django-writable tree)
+- `deploy/fetch-env-from-ssm.sh` — versioned **source** for that script; installed `root:root 0755` to `/usr/local/sbin/pushit-env-fetch.sh` by the deploy (never executed from the app-writable tree)
 - `deploy/seed-parameter-store.sh` / `.ps1` — seed SSM `/pushit/prod/*` from a local `.env` (run from your machine)
 - `deploy/systemd/pushit-celery.service` — Celery worker (queue `pushit`, concurrency 2)
 - `deploy/systemd/pushit-celery-beat.service` — Celery beat scheduler
-- `deploy/setup-server.sh` — One-time server provisioning
-- `deploy/deploy.sh` — Deploy script (pull, deps from the hashed lock, source env, migrate, collectstatic, normalize perms, restart)
+- `deploy/box-setup.sh` — once, as root: user, folders, clone, venv
+- `deploy/deploy.sh` — Deploy script (pull, deps from the hashed lock, source env, migrate, collectstatic, normalize perms; root restarts)
 - `.github/workflows/deploy.yml` — CI/CD pipeline
 
 ### Server commands
@@ -388,11 +342,10 @@ sudo systemctl status pushit-gunicorn pushit-celery pushit-celery-beat pushit-en
 journalctl -u pushit-gunicorn -f
 journalctl -u pushit-env-fetch -f
 journalctl -u pushit-celery -f
-tail -f /var/log/pushit/gunicorn-access.log
-tail -f /var/log/nginx/pushit-error.log
+tail -f /var/log/nginx/pushit-api_access.log /var/log/nginx/pushit-api_error.log
 
 # Manual deploy
-sudo -u django /var/www/django_websites/PushIT_server/deploy/deploy.sh
+sudo -u pushit bash /srv/pushit/PushIT_server/deploy/deploy.sh
 ```
 
 ### Android APK download (2026-10-21)
@@ -400,7 +353,7 @@ sudo -u django /var/www/django_websites/PushIT_server/deploy/deploy.sh
 `GET /api/v1/devices/android-app/` (`devices/api_views_android_app.py`) serves the Android APK to any
 **signed-in** user (401 otherwise, 404 `android_app_not_found` when no file). The file is **not** in
 the repo or the app tree: root places it at `ANDROID_APK_PATH` (default
-`/var/lib/pushit/apk/pushit.apk`, dir `750 root:www-data`, file `640 root:www-data` — the `django` user is only in `www-data`, not in the `django` group). nginx buffers the
+`/var/lib/pushit/apk/pushit.apk`, dir `750 root:pushit`, file `640 root:pushit`). nginx buffers the
 response, so a slow phone does not hold a sync gunicorn worker.
 
 `GET /api/v1/devices/android-app/version/` (signed-in) returns `{"version_code": int, "version_name": str, "size": int}`
@@ -413,7 +366,7 @@ sidecar is missing/invalid — **so always publish both together**. To publish a
 printf '{"version_code": %d, "version_name": "%s"}\n' <versionCode> '<versionName>' > pushit.json
 scp -i <key> androidApp-debug.apk ubuntu@<box>:/tmp/pushit.apk
 scp -i <key> pushit.json ubuntu@<box>:/tmp/pushit.json
-ssh -i <key> ubuntu@<box> 'sudo install -o root -g www-data -m 640 /tmp/pushit.apk /var/lib/pushit/apk/pushit.apk && sudo install -o root -g www-data -m 640 /tmp/pushit.json /var/lib/pushit/apk/pushit.json && rm /tmp/pushit.apk /tmp/pushit.json'
+ssh -i <key> ubuntu@<box> 'sudo install -o root -g pushit -m 640 /tmp/pushit.apk /var/lib/pushit/apk/pushit.apk && sudo install -o root -g pushit -m 640 /tmp/pushit.json /var/lib/pushit/apk/pushit.json && rm /tmp/pushit.apk /tmp/pushit.json'
 ```
 
 The console shows the button on the Devices page (PushIT_frontend).
