@@ -164,7 +164,7 @@ In your Azure AD app registration → **Certificates & secrets** →
 
 ### 5. Deploy the certificate on the server
 
-The `django` service user must be able to read the cert.
+The `pushit` service user must be able to read the cert.
 
 > ⚠️ **`Import-PfxCertificate` and `Connect-ExchangeOnline -CertificateThumbprint`
 > are Windows-only.** PowerShell Core on Linux does not ship the `PKI` module
@@ -195,16 +195,13 @@ EXCHANGE_CERT_PASSWORD=<password used in `openssl pkcs12 -export`>
 > name 'CertificateThumbprint'."* Always clear the thumbprint when using
 > file mode.
 
-The `django` service user also needs a real home directory — the
+The `pushit` service user also needs a real home directory — the
 `ExchangeOnlineManagement` module reads `$HOME` when loading and fails with
 *"Cannot bind argument to parameter 'Path' because it is an empty string"*
 otherwise:
 
 ```bash
-getent passwd django                  # confirm home is /home/django (or similar)
-sudo mkdir -p /home/django/.local/share/powershell
-sudo chown -R django:django /home/django
-sudo chmod 750 /home/django
+getent passwd pushit     # home: /srv/pushit/home, created by deploy/box-setup.sh
 ```
 
 This only matters for the manual smoke test under `sudo`; under systemd
@@ -352,27 +349,27 @@ are good to go.
 
 The script reads its parameters from environment variables (not via Django's
 `.env` loader). To smoke-test from a shell, source `.env` first and use
-`sudo -H` so `HOME` is set correctly for the `django` service user:
+`sudo -H` so `HOME` is set correctly for the `pushit` service user:
 
 ```bash
 # Smoke test — list addresses
-sudo -H -u django bash -c '
-  set -a; source /var/www/django_websites/PushIT_server/.env; set +a
-  pwsh -File /var/www/django_websites/PushIT_server/scripts/exchange/manage_alias.ps1 \
+sudo -H -u pushit bash -c '
+  set -a; source /run/pushit/.env; set +a
+  pwsh -File /srv/pushit/PushIT_server/scripts/exchange/manage_alias.ps1 \
     -Action list -Mailbox "$EXCHANGE_SHARED_MAILBOX"
 '
 
 # Add an alias
-sudo -H -u django bash -c '
-  set -a; source /var/www/django_websites/PushIT_server/.env; set +a
-  pwsh -File /var/www/django_websites/PushIT_server/scripts/exchange/manage_alias.ps1 \
+sudo -H -u pushit bash -c '
+  set -a; source /run/pushit/.env; set +a
+  pwsh -File /srv/pushit/PushIT_server/scripts/exchange/manage_alias.ps1 \
     -Action add -Mailbox "$EXCHANGE_SHARED_MAILBOX" -Alias smoketest@yourtenant.com
 '
 
 # Remove it
-sudo -H -u django bash -c '
-  set -a; source /var/www/django_websites/PushIT_server/.env; set +a
-  pwsh -File /var/www/django_websites/PushIT_server/scripts/exchange/manage_alias.ps1 \
+sudo -H -u pushit bash -c '
+  set -a; source /run/pushit/.env; set +a
+  pwsh -File /srv/pushit/PushIT_server/scripts/exchange/manage_alias.ps1 \
     -Action remove -Mailbox "$EXCHANGE_SHARED_MAILBOX" -Alias smoketest@yourtenant.com
 '
 ```
@@ -384,7 +381,7 @@ A successful `list` returns:
 ```
 
 > `sudo -H` is required: the `ExchangeOnlineManagement` module reads `$HOME`
-> when loading. Plain `sudo -u django` keeps root's `HOME` and the module
+> when loading. Plain `sudo -u pushit` keeps root's `HOME` and the module
 > fails to load. `set -a; source .env; set +a` exports every var so they
 > are inherited by the `pwsh` subprocess.
 
@@ -418,8 +415,8 @@ print(ExchangeAliasService().list_aliases(settings.EXCHANGE_SHARED_MAILBOX))
   `New-ManagementRoleAssignment`.
 - **Module load error: "Cannot bind argument to parameter 'Path' because it is an empty string"**
   → `$HOME` is empty or points to a non-existent directory for the user
-  running pwsh. Use `sudo -H -u django` (not bare `sudo -u django`) and
-  ensure `/home/django` exists with the right ownership (see step 5).
+  running pwsh. Use `sudo -H -u pushit` (not bare `sudo -u pushit`) and
+  ensure `/srv/pushit/home` exists with the right ownership (see step 5).
 - **`auth_failed`: other** — cert not yet uploaded in Azure, admin consent
   not granted, PFX password wrong, or wrong AppId / tenant. Run
   `pwsh -NoProfile -Command "Import-Module ExchangeOnlineManagement -Verbose"`

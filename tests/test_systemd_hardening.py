@@ -25,6 +25,18 @@ def read(unit):
     return (UNITS_DIR / f"{unit}.service").read_text(encoding="utf-8")
 
 
+class OwnUserTests(unittest.TestCase):
+    """The site no longer shares the `django` user of the others (OPERATIONS.md §3.31)."""
+
+    def test_nothing_runs_as_django(self):
+        root = _repo_root()
+        for path in [*(root / "deploy").rglob("*"), root / ".github/workflows/deploy.yml"]:
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                for left in ("/var/www/django_websites", "sudo -u django", "User=django\n", "django:www-data"):
+                    self.assertNotIn(left, text, (path.name, left))
+
+
 class SystemdHardeningTests(unittest.TestCase):
     def test_every_long_running_unit_is_hardened(self):
         for unit in UNITS:

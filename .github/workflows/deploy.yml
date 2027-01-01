@@ -226,9 +226,8 @@ jobs:
 
     steps:
       # Deploy is OIDC -> SSM (no long-lived SSH key). AWS-RunShellScript runs as
-      # root and invokes deploy.sh as django (git reset, pip, migrate,
-      # collectstatic, perms, restart via the pushit-deploy sudoers grant) — same
-      # work as the old SSH deploy. Secrets stay in SSM (/pushit/prod/*), fetched
+      # root and invokes deploy.sh as pushit (git reset, pip, migrate,
+      # collectstatic, perms). Root installs units and nginx files and restarts. Secrets stay in SSM (/pushit/prod/*), fetched
       # to /run/pushit/.env at boot by pushit-env-fetch and sourced by deploy.sh.
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -242,10 +241,39 @@ jobs:
         env:
           INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
         run: |
-          cat > /tmp/ssm-params.json <<'EOF'
+          SHA="${{ github.sha }}"
+          APP=/srv/pushit/PushIT_server
+          # Root reads what it installs from ITS OWN bare mirror (root:root 700), at the
+          # pushed SHA, after checking that it is on main - never from the app's checkout,
+          # whose .git the app could rewrite (app -> root escalation, OPERATIONS.md §3.11).
+          M=/var/lib/fleet-deploy/PushIT_server.git
+          GB="git --git-dir=$M show $SHA"
+          cat > /tmp/ssm-params.json <<EOF
           { "commands": [
-            "sudo -u django bash -c 'umask 027; cd /var/www/django_websites/PushIT_server && git fetch --quiet origin main && git reset --hard --quiet origin/main'",
-            "sudo -u django bash /var/www/django_websites/PushIT_server/deploy/deploy.sh"
+            "set -eu",
+            "export HOME=/root",
+            "install -d -m 700 -o root -g root /var/lib/fleet-deploy",
+            "[ -d $M ] || git init --quiet --bare $M",
+            "! git --git-dir=$M rev-parse --is-shallow-repository | grep -qx true || git --git-dir=$M fetch --quiet --unshallow https://github.com/Foxugly/PushIT_server.git refs/heads/main",
+            "git --git-dir=$M fetch --quiet https://github.com/Foxugly/PushIT_server.git refs/heads/main && git --git-dir=$M cat-file -e $SHA^{commit}",
+            "git --git-dir=$M merge-base --is-ancestor $SHA FETCH_HEAD || { echo REFUS : $SHA n est pas sur main >&2; exit 1; }",
+            "chown -R -h pushit:pushit $APP",
+            "sudo -u pushit bash -c 'umask 027; cd $APP && git fetch --quiet origin main && git reset --hard --quiet $SHA'",
+            "$GB:deploy/fetch-env-from-ssm.sh > /usr/local/sbin/pushit-env-fetch.sh.new && chown root:root /usr/local/sbin/pushit-env-fetch.sh.new && chmod 0755 /usr/local/sbin/pushit-env-fetch.sh.new && mv -f /usr/local/sbin/pushit-env-fetch.sh.new /usr/local/sbin/pushit-env-fetch.sh",
+            "$GB:deploy/systemd/pushit-celery-beat.service > /etc/systemd/system/pushit-celery-beat.service.new && chown root:root /etc/systemd/system/pushit-celery-beat.service.new && chmod 0644 /etc/systemd/system/pushit-celery-beat.service.new && mv -f /etc/systemd/system/pushit-celery-beat.service.new /etc/systemd/system/pushit-celery-beat.service",
+            "$GB:deploy/systemd/pushit-celery.service > /etc/systemd/system/pushit-celery.service.new && chown root:root /etc/systemd/system/pushit-celery.service.new && chmod 0644 /etc/systemd/system/pushit-celery.service.new && mv -f /etc/systemd/system/pushit-celery.service.new /etc/systemd/system/pushit-celery.service",
+            "$GB:deploy/systemd/pushit-env-fetch.service > /etc/systemd/system/pushit-env-fetch.service.new && chown root:root /etc/systemd/system/pushit-env-fetch.service.new && chmod 0644 /etc/systemd/system/pushit-env-fetch.service.new && mv -f /etc/systemd/system/pushit-env-fetch.service.new /etc/systemd/system/pushit-env-fetch.service",
+            "$GB:deploy/systemd/pushit-gunicorn.service > /etc/systemd/system/pushit-gunicorn.service.new && chown root:root /etc/systemd/system/pushit-gunicorn.service.new && chmod 0644 /etc/systemd/system/pushit-gunicorn.service.new && mv -f /etc/systemd/system/pushit-gunicorn.service.new /etc/systemd/system/pushit-gunicorn.service",
+            "systemctl daemon-reload",
+            "/usr/local/sbin/pushit-env-fetch.sh",
+            "for f in /etc/pushit/fcm-service-account.json /etc/pushit/pushit-exchange.pfx; do [ ! -f \$f ] || { chown root:pushit \$f && chmod 640 \$f; }; done",
+            "[ ! -d /var/lib/pushit ] || chgrp -R -h pushit /var/lib/pushit",
+            "sudo -u pushit bash $APP/deploy/deploy.sh $SHA",
+            "systemctl restart pushit-gunicorn pushit-celery pushit-celery-beat",
+            "ok=0; for i in 1 2 3 4 5 6 7 8 9 10; do if curl -fsS -o /dev/null -H 'Host: pushit-api.foxugly.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/health/; then ok=1; break; fi; sleep 2; done; [ \$ok = 1 ]",
+            "$GB:deploy/nginx/pushit-limits.conf > /etc/nginx/conf.d/pushit-limits.conf.new && chown root:root /etc/nginx/conf.d/pushit-limits.conf.new && chmod 0644 /etc/nginx/conf.d/pushit-limits.conf.new && mv -f /etc/nginx/conf.d/pushit-limits.conf.new /etc/nginx/conf.d/pushit-limits.conf",
+            "$GB:deploy/nginx/pushit-api.conf > /etc/nginx/sites-available/pushit-api.foxugly.com.new && chown root:root /etc/nginx/sites-available/pushit-api.foxugly.com.new && chmod 0644 /etc/nginx/sites-available/pushit-api.foxugly.com.new && mv -f /etc/nginx/sites-available/pushit-api.foxugly.com.new /etc/nginx/sites-available/pushit-api.foxugly.com",
+            "nginx -t && systemctl reload nginx"
           ], "executionTimeout": ["900"] }
           EOF
           CMD_ID=$(aws ssm send-command \

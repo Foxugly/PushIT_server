@@ -171,7 +171,8 @@ OTP_TOTP_THROTTLE_FACTOR = 1
 OTP_STATIC_THROTTLE_FACTOR = 1
 
 STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# In prod: folders outside the code, the only ones nginx reads.
+STATIC_ROOT = BASE_DIR / env("STATIC_ROOT", default="staticfiles")
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / env("MEDIA_ROOT_DIR", default="media")
 # Public origin where MEDIA_URL is served (this API host). Used off-request
